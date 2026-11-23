@@ -102,6 +102,10 @@
       "description": "File Operations WebSocket"
     },
     {
+      "name": "Install To Disk WebSocket",
+      "description": "Real-time MOS installation to disk via WebSocket"
+    },
+    {
       "name": "MOS Hub",
       "description": "MOS Hub Repository Management"
     },
@@ -26243,6 +26247,21 @@
                         }
                       }
                     },
+                    "hub": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean",
+                          "description": "Hub service enabled in config",
+                          "example": false
+                        },
+                        "page_entries": {
+                          "type": "integer",
+                          "description": "Number of hub index entries per page (defaults to 24)",
+                          "example": 24
+                        }
+                      }
+                    },
                     "ssh": {
                       "type": "object",
                       "properties": {
@@ -26388,6 +26407,11 @@
                           "description": "Security notice URL from the mos.security_notice key of /var/mos/mos_update_check.json if webui_notification is enabled and the key holds a URL, null if the file is missing, not readable, invalid JSON or the key is absent or empty",
                           "example": "https://mos-official.net/security"
                         },
+                        "update_check": {
+                          "type": "boolean",
+                          "description": "Whether periodic MOS update checks are enabled (update_check.enabled of the system settings, defaults to false when not set)",
+                          "example": false
+                        },
                         "reboot_pending": {
                           "type": "object",
                           "description": "Information about a pending system reboot",
@@ -26468,6 +26492,10 @@
                     "enabled": true,
                     "running": true
                   },
+                  "hub": {
+                    "enabled": false,
+                    "page_entries": 24
+                  },
                   "ssh": {
                     "enabled": true
                   },
@@ -26507,6 +26535,7 @@
                     "supporter": false,
                     "os_update_available": null,
                     "security_notice": null,
+                    "update_check": false,
                     "auto_update": {
                       "enabled": false,
                       "canceled": false,
@@ -47701,6 +47730,112 @@
         }
       }
     },
+    "/mos/installtodisk/websocket/events": {
+      "get": {
+        "summary": "Install To Disk WebSocket Events Documentation",
+        "description": "This endpoint documents the WebSocket events for running the MOS installation\nto disk (`mos-install`) with real-time streamed output.\n\nIt mirrors POST `/mos/installtodisk` with the same parameters, but streams the\ninstaller output live, supports cancel and survives reconnects.\n\n**Connection:** Connect to WebSocket at `/api/v1/mos/installtodisk` namespace\n\n**Authorization:** Admin only. Admin API tokens additionally need\n`write` permission for the `terminal` resource (shell access).\n\n**Lifecycle:** The installer runs detached in its own process group with\nworking directory `/var/mos`. It keeps running after client disconnects and can be\nre-attached via `installtodisk-get-operations` (including buffered output replay,\nlast 100 KiB per operation). Cancel kills the entire process group (SIGTERM, then\nSIGKILL after 5 seconds) and unmounts the installer mount points afterwards. Only\none installation can run at a time.\n\n**Events to emit (client → server):**\n\n- `installtodisk-run`: Start installation. Payload: `{ token, disk, filesystem, extra_partition?, tar_file?, backup_label? }`\n  - `disk`: Disk device path (e.g. /dev/sda) - required\n  - `filesystem`: One of vfat, ext4, btrfs, xfs - required\n  - `extra_partition`: Create an extra partition (default false)\n  - `tar_file`: Optional path to tar backup file for restoration\n  - `backup_label`: Whether to add backup label (default false)\n- `installtodisk-cancel`: Cancel a running installation. Payload: `{ token, operationId }`\n- `installtodisk-get-operations`: List operations, replay output and rejoin running operations. Payload: `{ token }`\n\n**Events to listen for (server → client):**\n\n- `installtodisk-update`: All lifecycle updates, discriminated by `status`:\n  - `started` - installation started (includes parameters and `pid`)\n  - `running` - output chunk (`output`, `stream: stdout|stderr`, `replay: true` for buffered replay)\n  - `cancelling` - cancellation requested\n  - `completed` - installer exited (`exitCode`, `signal`, `duration`)\n  - `cancelled` - installer killed via cancel (`exitCode`, `signal`, `duration`)\n  - `operations-list` - list of all known operations\n  - `error` - error (`message`)\n\n**Example Usage:**\n\nConnect to WebSocket:\n```javascript\nconst socket = io('http://localhost:3000/api/v1/mos/installtodisk', {\n  path: '/api/v1/socket.io/'\n});\n```\n\nStart installation:\n```javascript\nsocket.emit('installtodisk-run', {\n  token: 'your-jwt-token',\n  disk: '/dev/sdb',\n  filesystem: 'ext4',\n  extra_partition: false,\n  tar_file: '',\n  backup_label: false\n});\n```\n\nListen for updates:\n```javascript\nsocket.on('installtodisk-update', (data) => {\n  if (data.status === 'running') appendOutput(data.output);\n  else console.log(data.status, data);\n});\n```\n",
+        "tags": [
+          "Install To Disk WebSocket"
+        ],
+        "responses": {
+          "200": {
+            "description": "WebSocket events documentation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "namespace": {
+                      "type": "string",
+                      "example": "/api/v1/mos/installtodisk"
+                    },
+                    "events": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/mos/installtodisk/websocket/stats": {
+      "get": {
+        "summary": "Get Install To Disk WebSocket statistics",
+        "description": "Returns current statistics for installation operations",
+        "tags": [
+          "Install To Disk WebSocket"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WebSocket statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalOperations": {
+                      "type": "integer",
+                      "description": "Number of known operations (running + recently completed)",
+                      "example": 1
+                    },
+                    "running": {
+                      "type": "integer",
+                      "description": "Number of currently running installations",
+                      "example": 1
+                    },
+                    "operations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "operationId": {
+                            "type": "string",
+                            "example": "install-1742742123456-abc123"
+                          },
+                          "disk": {
+                            "type": "string",
+                            "example": "/dev/sda"
+                          },
+                          "filesystem": {
+                            "type": "string",
+                            "example": "ext4"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "running",
+                              "completed",
+                              "cancelled",
+                              "failed"
+                            ],
+                            "example": "running"
+                          },
+                          "duration": {
+                            "type": "integer",
+                            "description": "Duration in milliseconds",
+                            "example": 45000
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Install To Disk WebSocket manager not initialized"
+          }
+        }
+      }
+    },
     "/mos/fileoperations/websocket/events": {
       "get": {
         "summary": "WebSocket Events Documentation",
@@ -47980,9 +48115,9 @@
       }
     }
   },
-  "x-synced-from": "a62c3eab4ad248984d2c2b9a504bfac1d9a531da",
+  "x-synced-from": "c24ef9a34c302cadb43e3be564e20b64151f829d",
   "x-synced-ref": "master",
   "x-synced-trigger": "schedule",
-  "x-synced-at": "2026-11-16T00:49:17.966Z",
-  "x-synced-at-display": "16.11.2026, 01:49 GMT+1"
+  "x-synced-at": "2026-11-23T01:27:01.908Z",
+  "x-synced-at-display": "23.11.2026, 02:27 GMT+1"
 }

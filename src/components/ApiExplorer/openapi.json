@@ -6880,8 +6880,20 @@
             "example": "copy"
           },
           "source": {
-            "type": "string",
-            "description": "Source path",
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Single source path"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Multiple source paths"
+              }
+            ],
+            "description": "Source path(s) - mirrors the request shape (string stays string, array stays array)",
             "example": "/mnt/Pool1/media/movies"
           },
           "destination": {
@@ -6890,8 +6902,20 @@
             "example": "/mnt/ssd1/backup"
           },
           "destinationFull": {
-            "type": "string",
-            "description": "Full destination path including source basename",
+            "oneOf": [
+              {
+                "type": "string",
+                "description": "Full destination path including source basename"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Full destination path per source, same order as source"
+              }
+            ],
+            "description": "Full destination path(s) including source basename(s)",
             "example": "/mnt/ssd1/backup/movies"
           },
           "status": {
@@ -26398,7 +26422,7 @@
                         "os_update_available": {
                           "type": "string",
                           "nullable": true,
-                          "description": "Version string from /var/mos/mos_update_check if webui_notification is enabled and an update is available, null otherwise. If mos.auto_update.enabled and not canceled, this version is scheduled for automatic installation at mos.auto_update.next_scheduled",
+                          "description": "Version string from /var/mos/mos_update_check if webui_notification is enabled and an update is available, null otherwise. If mos.auto_update.enabled, not canceled and an update is available, this version is scheduled for automatic installation at mos.auto_update.next_scheduled",
                           "example": "0.6.1-stable"
                         },
                         "security_notice": {
@@ -26462,7 +26486,7 @@
                             "next_scheduled": {
                               "type": "string",
                               "nullable": true,
-                              "description": "Next scheduled automatic update execution as \"YYYY-MM-DD HH:MM\" (system local time), null when disabled or canceled",
+                              "description": "Next scheduled automatic update execution as \"YYYY-MM-DD HH:MM\" (system local time), null when disabled, canceled or no update is available. Only shown when an update is actually pending for automatic installation",
                               "example": "2026-11-14 05:00"
                             }
                           }
@@ -29390,8 +29414,8 @@
     },
     "/mos/delete": {
       "post": {
-        "summary": "Delete a file or folder from the filesystem",
-        "description": "Delete a file or folder with optional force and recursive flags.\n- For files: deletes the file directly\n- For empty folders: deletes without recursive flag\n- For non-empty folders: requires recursive=true\n",
+        "summary": "Delete files or folders from the filesystem",
+        "description": "Delete one or more files or folders with optional force and recursive flags.\n- `path` accepts a single path (file or folder) or an array of paths\n- All paths are validated upfront, nothing is deleted if validation fails\n- For files: deletes the file directly\n- For empty folders: deletes without recursive flag\n- For non-empty folders: requires recursive=true\n- The response mirrors the request shape: a string stays a string,\n  an array stays an array (in the `path` and `type` fields)\n- If validation fails for array paths, the error message lists all\n  affected paths with a short reason, e.g.\n  `Cannot delete 2 of 3 paths: /a (does not exist); /b (directory is not empty, use recursive: true)`\n",
         "tags": [
           "MOS"
         ],
@@ -29411,8 +29435,20 @@
                 ],
                 "properties": {
                   "path": {
-                    "type": "string",
-                    "description": "Absolute path to the file or folder to delete",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "description": "Absolute path to the file or folder to delete"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Array of absolute paths to delete"
+                      }
+                    ],
+                    "description": "Absolute path to the file or folder, or an array of paths",
                     "example": "/mnt/pool1/oldfile.txt"
                   },
                   "force": {
@@ -29428,13 +29464,35 @@
                     "default": false
                   }
                 }
+              },
+              "examples": {
+                "single": {
+                  "summary": "Delete a single file",
+                  "value": {
+                    "path": "/mnt/pool1/oldfile.txt",
+                    "force": true,
+                    "recursive": false
+                  }
+                },
+                "multiple": {
+                  "summary": "Delete multiple files and folders in one request",
+                  "value": {
+                    "path": [
+                      "/mnt/pool1/oldfile.txt",
+                      "/mnt/pool1/old-folder",
+                      "/mnt/pool1/logs/tmp"
+                    ],
+                    "force": true,
+                    "recursive": true
+                  }
+                }
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Item deleted successfully",
+            "description": "Item(s) deleted successfully",
             "content": {
               "application/json": {
                 "schema": {
@@ -29449,16 +29507,43 @@
                       "example": "File deleted successfully"
                     },
                     "path": {
-                      "type": "string",
-                      "example": "/mnt/pool1/oldfile.txt"
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "description": "Deleted path (when a single path was requested)"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Deleted paths (when an array was requested)"
+                        }
+                      ]
                     },
                     "type": {
-                      "type": "string",
-                      "enum": [
-                        "file",
-                        "directory"
-                      ],
-                      "example": "file"
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "file",
+                            "directory"
+                          ],
+                          "description": "Item type (when a single path was requested)"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "file",
+                              "directory"
+                            ],
+                            "nullable": true
+                          },
+                          "description": "Item type per path, same order as request (when an array was requested). null for nonexistent paths in force mode"
+                        }
+                      ]
                     },
                     "recursive": {
                       "type": "boolean",
@@ -29474,11 +29559,23 @@
             }
           },
           "400": {
-            "description": "Bad request - missing path or directory not empty",
+            "description": "Bad request - missing/invalid path or directory not empty",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                },
+                "examples": {
+                  "missing": {
+                    "value": {
+                      "error": "path parameter is required"
+                    }
+                  },
+                  "notempty": {
+                    "value": {
+                      "error": "Directory is not empty. Use recursive: true to delete non-empty directories: /mnt/pool1/old-folder"
+                    }
+                  }
                 }
               }
             }
@@ -29528,8 +29625,8 @@
     },
     "/mos/chown": {
       "post": {
-        "summary": "Change ownership of a file or folder",
-        "description": "Change the user and group ownership of a file or folder, optionally recursive",
+        "summary": "Change ownership of one or more files or folders",
+        "description": "Change the user and group ownership of one or more files or folders, optionally recursive.\n- `path` accepts a single path (file or folder) or an array of paths\n- All paths are validated upfront, nothing is changed if any path is invalid\n- The response mirrors the request shape: a string stays a string, an array stays an array\n",
         "tags": [
           "MOS"
         ],
@@ -29549,8 +29646,20 @@
                 ],
                 "properties": {
                   "path": {
-                    "type": "string",
-                    "description": "Absolute path to the file or folder",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "description": "Absolute path to the file or folder"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Array of absolute paths"
+                      }
+                    ],
+                    "description": "Absolute path to the file or folder, or an array of paths",
                     "example": "/mnt/pool1/myfile.txt"
                   },
                   "user": {
@@ -29570,6 +29679,29 @@
                     "description": "Apply ownership change recursively",
                     "example": false,
                     "default": false
+                  }
+                }
+              },
+              "examples": {
+                "single": {
+                  "summary": "Change ownership of a single file",
+                  "value": {
+                    "path": "/mnt/pool1/myfile.txt",
+                    "user": "500",
+                    "group": "500",
+                    "recursive": false
+                  }
+                },
+                "multiple": {
+                  "summary": "Change ownership of multiple files and folders",
+                  "value": {
+                    "path": [
+                      "/mnt/pool1/myfile.txt",
+                      "/mnt/pool1/myfolder"
+                    ],
+                    "user": "500",
+                    "group": "500",
+                    "recursive": true
                   }
                 }
               }
@@ -29593,8 +29725,19 @@
                       "example": "Ownership changed successfully"
                     },
                     "path": {
-                      "type": "string",
-                      "example": "/mnt/pool1/myfile.txt"
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "description": "Path (when a single path was requested)"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Paths (when an array was requested)"
+                        }
+                      ]
                     },
                     "user": {
                       "type": "string",
@@ -29614,7 +29757,7 @@
             }
           },
           "400": {
-            "description": "Bad request - missing path",
+            "description": "Bad request - missing/invalid path or invalid user/group",
             "content": {
               "application/json": {
                 "schema": {
@@ -29644,7 +29787,7 @@
             }
           },
           "404": {
-            "description": "Path not found",
+            "description": "Path not found (single path) or listed in error message (array)",
             "content": {
               "application/json": {
                 "schema": {
@@ -29668,8 +29811,8 @@
     },
     "/mos/chmod": {
       "post": {
-        "summary": "Change permissions of a file or folder",
-        "description": "Change the permissions of a file or folder, optionally recursive",
+        "summary": "Change permissions of one or more files or folders",
+        "description": "Change the permissions of one or more files or folders, optionally recursive.\n- `path` accepts a single path (file or folder) or an array of paths\n- All paths are validated upfront, nothing is changed if any path is invalid\n- The response mirrors the request shape: a string stays a string, an array stays an array\n",
         "tags": [
           "MOS"
         ],
@@ -29689,8 +29832,20 @@
                 ],
                 "properties": {
                   "path": {
-                    "type": "string",
-                    "description": "Absolute path to the file or folder",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "description": "Absolute path to the file or folder"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Array of absolute paths"
+                      }
+                    ],
+                    "description": "Absolute path to the file or folder, or an array of paths",
                     "example": "/mnt/pool1/myfile.txt"
                   },
                   "permissions": {
@@ -29704,6 +29859,27 @@
                     "description": "Apply permission change recursively",
                     "example": false,
                     "default": false
+                  }
+                }
+              },
+              "examples": {
+                "single": {
+                  "summary": "Change permissions of a single file",
+                  "value": {
+                    "path": "/mnt/pool1/myfile.txt",
+                    "permissions": "777",
+                    "recursive": false
+                  }
+                },
+                "multiple": {
+                  "summary": "Change permissions of multiple files and folders",
+                  "value": {
+                    "path": [
+                      "/mnt/pool1/myfile.txt",
+                      "/mnt/pool1/myfolder"
+                    ],
+                    "permissions": "755",
+                    "recursive": true
                   }
                 }
               }
@@ -29727,8 +29903,19 @@
                       "example": "Permissions changed successfully"
                     },
                     "path": {
-                      "type": "string",
-                      "example": "/mnt/pool1/myfile.txt"
+                      "oneOf": [
+                        {
+                          "type": "string",
+                          "description": "Path (when a single path was requested)"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Paths (when an array was requested)"
+                        }
+                      ]
                     },
                     "permissions": {
                       "type": "string",
@@ -29744,7 +29931,7 @@
             }
           },
           "400": {
-            "description": "Bad request - missing path",
+            "description": "Bad request - missing/invalid path or invalid permissions",
             "content": {
               "application/json": {
                 "schema": {
@@ -29774,7 +29961,7 @@
             }
           },
           "404": {
-            "description": "Path not found",
+            "description": "Path not found (single path) or listed in error message (array)",
             "content": {
               "application/json": {
                 "schema": {
@@ -31031,7 +31218,7 @@
     "/mos/fileoperations": {
       "post": {
         "summary": "Start a file copy or move operation",
-        "description": "Starts a background file copy or move operation with progress tracking.\nThe operation runs asynchronously - use the WebSocket namespace `/fileoperations`\nor poll `GET /mos/fileoperations` for progress updates.\n\n**MergerFS Protection:**\nCopy operations within the same MergerFS pool are blocked to prevent data corruption.\nThis includes paths under `/mnt/POOLNAME` and `/var/mergerfs/POOLNAME/`.\nMove operations are always allowed.\n\n**Same-Filesystem Moves:**\nIf source and destination are on the same filesystem, the move is instant (rename).\nThe response will have `instantMove: true` in this case.\n\n**Disk Space Check:**\nBefore starting the transfer, available disk space at the destination is checked.\nThe operation will fail if insufficient space is detected.\n",
+        "description": "Starts a background file copy or move operation with progress tracking.\nThe operation runs asynchronously - use the WebSocket namespace `/fileoperations`\nor poll `GET /mos/fileoperations` for progress updates.\n\n**Multiple Sources:**\n`source` accepts a single path (file or directory) or an array of paths.\nMultiple sources run as one operation with one shared progress and can be\ncancelled together via `DELETE /mos/fileoperations/{id}`.\nThe response and WebSocket payloads mirror the request shape: a string stays\na string, an array stays an array.\n\n**MergerFS Protection:**\nCopy operations within the same MergerFS pool are blocked to prevent data corruption.\nThis includes paths under `/mnt/POOLNAME` and `/var/mergerfs/POOLNAME/`.\nMove operations are always allowed.\n\n**Same-Filesystem Moves:**\nIf source and destination are on the same filesystem, the move is instant (rename).\nThe response will have `instantMove: true` in this case.\n\n**Disk Space Check:**\nBefore starting the transfer, available disk space at the destination is checked.\nThe operation will fail if insufficient space is detected.\n",
         "tags": [
           "MOS"
         ],
@@ -31062,8 +31249,20 @@
                     "example": "copy"
                   },
                   "source": {
-                    "type": "string",
-                    "description": "Source file or directory path",
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "description": "Single source file or directory path"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Array of source file/directory paths"
+                      }
+                    ],
+                    "description": "Source file or directory path, or an array of paths. All sources run as one operation with shared progress",
                     "example": "/mnt/Pool1/media/movies"
                   },
                   "destination": {
@@ -31100,6 +31299,19 @@
                     "operation": "move",
                     "source": "/var/mergerfs/Pool1/disk1/old-data",
                     "destination": "/var/mergerfs/Pool1/disk2"
+                  }
+                },
+                "copyMultiple": {
+                  "summary": "Copy multiple files and directories in one operation",
+                  "value": {
+                    "operation": "copy",
+                    "source": [
+                      "/mnt/Pool1/media/movies",
+                      "/mnt/Pool1/media/tv",
+                      "/mnt/Pool1/file.txt"
+                    ],
+                    "destination": "/mnt/ssd1/backup",
+                    "onConflict": "fail"
                   }
                 },
                 "overwrite": {
@@ -47157,10 +47369,10 @@
         }
       }
     },
-    "/api/v1/terminal/websocket/events": {
+    "/terminal/websocket/events": {
       "get": {
         "summary": "Terminal WebSocket Events Documentation",
-        "description": "Get comprehensive documentation for Terminal WebSocket events and usage.\n\n## Connection\nConnect to the Terminal WebSocket namespace:\n```javascript\nconst socket = io('http://localhost:3000/api/v1/terminal', {\n  path: '/socket.io/',\n  auth: {\n    token: 'your-jwt-token'\n  }\n});\n```\n\n## Authentication\nAll terminal operations require admin-level authentication. Include your JWT token in event data.\n\n## Basic Usage\n\n### 1. Create a new terminal session:\n```javascript\nsocket.emit('create-session', {\n  token: 'your-jwt-token',\n  options: {\n    cols: 80,\n    rows: 24,\n    cwd: '/home/user'\n  }\n});\n```\n\n### 2. Join an existing session:\n```javascript\nsocket.emit('join-session', {\n  sessionId: 'terminal_1694123456789_abc123def',\n  token: 'your-jwt-token'\n});\n```\n\n### 3. Send input to terminal:\n```javascript\nsocket.emit('terminal-input', 'ls -la\\n');\n```\n\n### 4. Listen for output:\n```javascript\nsocket.on('terminal-output', (data) => {\n  console.log(data);\n});\n```\n\n### 5. Resize terminal:\n```javascript\nsocket.emit('terminal-resize', { cols: 120, rows: 30 });\n```\n\n## Session Management\n\n### List all sessions:\n```javascript\nsocket.emit('list-sessions', { token: 'your-jwt-token' });\nsocket.on('sessions-list', (sessions) => {\n  console.log(sessions);\n});\n```\n\n### Kill a session:\n```javascript\nsocket.emit('kill-session', {\n  sessionId: 'terminal_1694123456789_abc123def',\n  token: 'your-jwt-token'\n});\n```\n\n### Get statistics:\n```javascript\nsocket.emit('get-stats', { token: 'your-jwt-token' });\nsocket.on('terminal-stats', (stats) => {\n  console.log(stats);\n});\n```\n\n## Error Handling\nAlways listen for error events:\n```javascript\nsocket.on('error', (error) => {\n  console.error('Terminal error:', error.message);\n});\n```\n",
+        "description": "Get comprehensive documentation for Terminal WebSocket events and usage.\n\n## Connection\nConnect to the Terminal WebSocket namespace:\n```javascript\nconst socket = io('http://localhost:3000/terminal', {\n  path: '/api/v1/socket.io/',\n  auth: {\n    token: 'your-jwt-token'\n  }\n});\n```\n\n## Authentication\nAll terminal operations require admin-level authentication. Include your JWT token in event data.\n\n## Basic Usage\n\n### 1. Create a new terminal session:\n```javascript\nsocket.emit('create-session', {\n  token: 'your-jwt-token',\n  options: {\n    cols: 80,\n    rows: 24,\n    cwd: '/home/user'\n  }\n});\n```\n\n### 2. Join an existing session:\n```javascript\nsocket.emit('join-session', {\n  sessionId: 'terminal_1694123456789_abc123def',\n  token: 'your-jwt-token'\n});\n```\n\n### 3. Send input to terminal:\n```javascript\nsocket.emit('terminal-input', 'ls -la\\n');\n```\n\n### 4. Listen for output:\n```javascript\nsocket.on('terminal-output', (data) => {\n  console.log(data);\n});\n```\n\n### 5. Resize terminal:\n```javascript\nsocket.emit('terminal-resize', { cols: 120, rows: 30 });\n```\n\n## Session Management\n\n### List all sessions:\n```javascript\nsocket.emit('list-sessions', { token: 'your-jwt-token' });\nsocket.on('sessions-list', (sessions) => {\n  console.log(sessions);\n});\n```\n\n### Kill a session:\n```javascript\nsocket.emit('kill-session', {\n  sessionId: 'terminal_1694123456789_abc123def',\n  token: 'your-jwt-token'\n});\n```\n\n### Get statistics:\n```javascript\nsocket.emit('get-stats', { token: 'your-jwt-token' });\nsocket.on('terminal-stats', (stats) => {\n  console.log(stats);\n});\n```\n\n## Error Handling\nAlways listen for error events:\n```javascript\nsocket.on('error', (error) => {\n  console.error('Terminal error:', error.message);\n});\n```\n",
         "tags": [
           "Terminal WebSocket"
         ],
@@ -47199,7 +47411,7 @@
         }
       }
     },
-    "/api/v1/terminal/websocket/stats": {
+    "/terminal/websocket/stats": {
       "get": {
         "summary": "Get Terminal WebSocket Statistics",
         "description": "Get real-time statistics about terminal WebSocket connections and sessions.\n\nThis endpoint provides information about:\n- Total number of terminal sessions\n- Number of active sessions with WebSocket connections\n- Number of connected WebSocket clients\n- Detailed information about each session\n",
@@ -48115,9 +48327,9 @@
       }
     }
   },
-  "x-synced-from": "c24ef9a34c302cadb43e3be564e20b64151f829d",
+  "x-synced-from": "e04778ed9803f731d3b2d0f562d55543ad6d5424",
   "x-synced-ref": "master",
   "x-synced-trigger": "schedule",
-  "x-synced-at": "2026-11-23T01:27:01.908Z",
-  "x-synced-at-display": "23.11.2026, 02:27 GMT+1"
+  "x-synced-at": "2026-11-30T02:30:33.699Z",
+  "x-synced-at-display": "30.11.2026, 03:30 GMT+1"
 }

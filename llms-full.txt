@@ -11198,6 +11198,52 @@ _Parts of this documentation were created with the assistance of AI tools. All A
 
 ---
 
+# 0.6.4-stable
+
+Source: https://docs.mos-official.net/docs/Release-Notes/Stable/0.6.4-stable
+
+# 0.6.4-stable
+
+:::tip[Download]
+Download this release on the [GitHub Releases](https://github.com/mos-nas/mos-releases/releases/tag/0.6.4-stable) page.
+:::
+
+{/* ## Important — uncomment and add critical notes if needed */}
+
+## System
+
+- Recommended Kernel 6.18.66
+- Update Docker 29.10.1
+- Update QEMU 11.1.4
+- Mergerfs: new options in pool settings and policy selection in the create pool dialog
+- SnapRAID improvements: remount pool members as read-only on disk loss, persist logs and add operation type to logfile names
+
+## New Features
+
+- New file operations for chown, chmod and deleting multiple files/folders at once
+- Introduce pools websocket for real-time pool operations
+- Add parity already valid switch for creating non-RAID pools
+- Restore filesystem validation for data devices when creating mergerfs/SnapRAID pools
+- Support for stop_applications: stop all running Docker/LXC/VMs when a SnapRAID sync operation starts
+- Better auto update visualization in system settings and skip update checks when no update is available
+- Improve udev monitor with backoff rounds and match pool members by uuid/partuuid instead of resolved device paths
+- Make SMTP password visibility configurable on the notifications screen
+- Add lsblk -f output to diagnostics
+
+## Bugfixes
+
+- VM improvements: fixed core propagation when using the slider, fixed predefined cores, updated minimum memory size and core selection limits
+
+---
+
+[📋 Release Notes Overview](../Overview) | **[Previous: 0.6.3-stable ←](../Stable/0.6.3-stable)**
+
+---
+
+_Parts of this documentation were created with the assistance of AI tools. All AI-generated content has undergone review, but it may still contain inaccuracies, omissions, or outdated information._
+
+---
+
 # 0.6.3-stable
 
 Source: https://docs.mos-official.net/docs/Release-Notes/Stable/0.6.3-stable

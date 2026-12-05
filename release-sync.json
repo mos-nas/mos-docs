@@ -1,8 +1,8 @@
 {
-  "syncedAt": "2026-11-19T17:59:00.281Z",
-  "syncedAtDisplay": "19.11.2026, 18:59 GMT+1",
+  "syncedAt": "2026-12-05T14:37:42.891Z",
+  "syncedAtDisplay": "05.12.2026, 15:37 GMT+1",
   "syncedTrigger": "manual",
-  "syncedFrom": "0.6.3-stable",
+  "syncedFrom": "0.6.4-stable",
   "syncedRepo": "mos-nas/mos-releases",
-  "syncedReleases": 23
+  "syncedReleases": 24
 }

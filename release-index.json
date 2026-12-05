@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.4-stable",
+    "channel": "Stable",
+    "badge": "🎉 Stable",
+    "highlights": "Recommended Kernel 6.18.66, Update Docker 29.10.1, Update QEMU 11.1.4, Mergerfs: new options in pool settings and policy selection in the create pool dialog…",
+    "date": "2026-12-05T08:40:17Z"
+  },
+  {
     "version": "0.6.3-stable",
     "channel": "Stable",
     "badge": "🎉 Stable",

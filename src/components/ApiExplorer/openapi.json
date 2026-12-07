@@ -7858,7 +7858,8 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "name"
+                  "name",
+                  "cpus"
                 ],
                 "properties": {
                   "name": {
@@ -7885,8 +7886,8 @@
                   },
                   "cpus": {
                     "type": "integer",
-                    "description": "Number of vCPUs",
-                    "default": 1
+                    "description": "Number of vCPUs. Required on all architectures - missing, 0, negative and non-integer values are rejected",
+                    "minimum": 1
                   },
                   "cpuPins": {
                     "type": "array",
@@ -9498,7 +9499,9 @@
                     "type": "integer"
                   },
                   "cpus": {
-                    "type": "integer"
+                    "type": "integer",
+                    "description": "Number of vCPUs. Optional, current value is kept when omitted - 0, negative and non-integer values are rejected",
+                    "minimum": 1
                   },
                   "hugepages": {
                     "type": "boolean",
@@ -17174,7 +17177,16 @@
                     "shared": false,
                     "sync": {
                       "enabled": true,
-                      "schedule": "0 4 * * *"
+                      "schedule": "0 4 * * *",
+                      "stop_applications": false,
+                      "check": {
+                        "enabled": true,
+                        "schedule": "0 0 * * SUN"
+                      },
+                      "scrub": {
+                        "enabled": true,
+                        "schedule": "0 4 * * WED"
+                      }
                     },
                     "spindown": {
                       "data_devices": [
@@ -17262,6 +17274,27 @@
                   "sync.schedule": {
                     "type": "string",
                     "description": "SnapRAID sync cron schedule (dot-notation example)"
+                  },
+                  "sync.stop_applications": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Stop all running Docker containers, LXC containers and VMs before a SnapRAID sync starts and restart them after it completes (MergerFS pools with parity)"
+                  },
+                  "sync.check.enabled": {
+                    "type": "boolean",
+                    "description": "Enable scheduled SnapRAID check (dot-notation example)"
+                  },
+                  "sync.check.schedule": {
+                    "type": "string",
+                    "description": "SnapRAID check cron schedule (dot-notation example)"
+                  },
+                  "sync.scrub.enabled": {
+                    "type": "boolean",
+                    "description": "Enable scheduled SnapRAID scrub (dot-notation example)"
+                  },
+                  "sync.scrub.schedule": {
+                    "type": "string",
+                    "description": "SnapRAID scrub cron schedule (dot-notation example)"
                   },
                   "usage_alert.warning": {
                     "type": "integer",
@@ -17825,7 +17858,7 @@
                   },
                   "filesystem": {
                     "type": "string",
-                    "description": "Filesystem to format individual devices with",
+                    "description": "Filesystem to format individual devices with. When format is not true, every data and parity device must already be formatted with exactly this filesystem, mixed filesystems are rejected",
                     "enum": [
                       "ext4",
                       "xfs",
@@ -48327,9 +48360,9 @@
       }
     }
   },
-  "x-synced-from": "e04778ed9803f731d3b2d0f562d55543ad6d5424",
+  "x-synced-from": "d4455cf3b75488b39503f78ebc00db6baab71793",
   "x-synced-ref": "master",
   "x-synced-trigger": "schedule",
-  "x-synced-at": "2026-11-30T02:30:33.699Z",
-  "x-synced-at-display": "30.11.2026, 03:30 GMT+1"
+  "x-synced-at": "2026-12-07T02:19:16.706Z",
+  "x-synced-at-display": "07.12.2026, 03:19 GMT+1"
 }
